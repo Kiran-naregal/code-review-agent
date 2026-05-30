@@ -1,0 +1,37 @@
+# --- Python Specific ---
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Environments ---
+.env
+.venv
+env/
+venv/
+ENV/
+*.bak
+*.tmp
+
+# --- IDEs & Editors ---
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# --- FastAPI/Database ---
+*.db
+*.sqlite3
+sql_app.db
+
+# --- Deployment & Docker ---
+.dockerignore
+__pycache__
+
+# --- Logs ---
+*.log
+CLAUDE.md

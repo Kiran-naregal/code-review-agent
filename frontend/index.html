@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeReview — Multi-Agent Analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-bracket">[</span>
+        <span class="logo-text">CR</span>
+        <span class="logo-bracket">]</span>
+        <span class="logo-name">CodeReview</span>
+      </div>
+      <div class="header-tag">multi-agent · v0.1</div>
+    </div>
+  </header>
+
+  <!-- ── Main ── -->
+  <main class="main">
+
+    <!-- Input panel -->
+    <section class="panel input-panel">
+
+      <!-- Tab switcher -->
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="snippet" role="tab" aria-selected="true">
+          <span class="tab-icon">{ }</span> Snippet
+        </button>
+        <button class="tab" data-tab="file" role="tab" aria-selected="false">
+          <span class="tab-icon">↑</span> File
+        </button>
+        <button class="tab" data-tab="github" role="tab" aria-selected="false">
+          <span class="tab-icon">⌥</span> GitHub URL
+        </button>
+      </div>
+
+      <!-- Snippet input -->
+      <div class="tab-content active" id="tab-snippet">
+        <div class="field">
+          <label class="field-label" for="language-select">Language <span class="optional">(optional)</span></label>
+          <select class="select" id="language-select">
+            <option value="">— auto detect —</option>
+            <option value="Python">Python</option>
+            <option value="JavaScript">JavaScript</option>
+            <option value="TypeScript">TypeScript</option>
+            <option value="Java">Java</option>
+            <option value="Go">Go</option>
+            <option value="Rust">Rust</option>
+            <option value="C">C</option>
+            <option value="C++">C++</option>
+            <option value="C#">C#</option>
+            <option value="Ruby">Ruby</option>
+            <option value="PHP">PHP</option>
+            <option value="SQL">SQL</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="code-input">Code</label>
+          <div class="editor-wrapper">
+            <div class="line-numbers" id="line-numbers" aria-hidden="true">1</div>
+            <textarea
+              class="editor"
+              id="code-input"
+              placeholder="// paste your code here..."
+              spellcheck="false"
+              autocorrect="off"
+              autocapitalize="off"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- File upload input -->
+      <div class="tab-content" id="tab-file">
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload file">
+          <input type="file" id="file-input" class="file-input" accept=".py,.js,.ts,.jsx,.tsx,.java,.go,.rs,.c,.cpp,.cs,.rb,.php,.sql,.html,.css,.yaml,.yml,.json,.sh" />
+          <div class="dropzone-inner">
+            <div class="dropzone-icon">↑</div>
+            <div class="dropzone-text">Drop a file or click to browse</div>
+            <div class="dropzone-hint">Supports most source file formats</div>
+          </div>
+          <div class="dropzone-selected" id="dropzone-selected" hidden>
+            <span class="file-icon">▣</span>
+            <span id="selected-filename"></span>
+            <button class="clear-file" id="clear-file" aria-label="Remove file">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GitHub URL input -->
+      <div class="tab-content" id="tab-github">
+        <div class="field">
+          <label class="field-label" for="github-input">GitHub File URL</label>
+          <input
+            type="url"
+            class="input"
+            id="github-input"
+            placeholder="https://github.com/owner/repo/blob/main/path/to/file.py"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div class="field-hint">Must link to a specific file (blob URL), not a folder or repo root.</div>
+        </div>
+      </div>
+
+      <!-- Submit -->
+      <div class="actions">
+        <button class="btn-review" id="review-btn">
+          <span class="btn-label">Run Review</span>
+          <span class="btn-arrow">→</span>
+        </button>
+        <button class="btn-clear" id="clear-btn">Clear</button>
+      </div>
+
+    </section>
+
+    <!-- Results panel -->
+    <section class="panel results-panel" id="results-panel" aria-live="polite">
+
+      <!-- Idle state -->
+      <div class="results-idle" id="results-idle">
+        <div class="idle-grid">
+          <div class="idle-agent">
+            <div class="idle-agent-icon">⚙</div>
+            <div class="idle-agent-name">Logic</div>
+            <div class="idle-agent-desc">Correctness · edge cases · complexity</div>
+          </div>
+          <div class="idle-agent">
+            <div class="idle-agent-icon">⚑</div>
+            <div class="idle-agent-name">Security</div>
+            <div class="idle-agent-desc">Vulnerabilities · OWASP · secrets</div>
+          </div>
+          <div class="idle-agent">
+            <div class="idle-agent-icon">◈</div>
+            <div class="idle-agent-name">Style</div>
+            <div class="idle-agent-desc">Naming · readability · idioms</div>
+          </div>
+        </div>
+        <p class="idle-cta">Submit code to start a review</p>
+      </div>
+
+      <!-- Loading state -->
+      <div class="results-loading" id="results-loading" hidden>
+        <div class="agent-pipeline">
+          <div class="pipeline-agent" id="agent-logic">
+            <div class="pipeline-dot"></div>
+            <span>logic</span>
+          </div>
+          <div class="pipeline-sep">→</div>
+          <div class="pipeline-agent" id="agent-security">
+            <div class="pipeline-dot"></div>
+            <span>security</span>
+          </div>
+          <div class="pipeline-sep">→</div>
+          <div class="pipeline-agent" id="agent-style">
+            <div class="pipeline-dot"></div>
+            <span>style</span>
+          </div>
+          <div class="pipeline-sep">→</div>
+          <div class="pipeline-agent" id="agent-supervisor">
+            <div class="pipeline-dot"></div>
+            <span>supervisor</span>
+          </div>
+        </div>
+        <div class="loading-status" id="loading-status">Initialising agents…</div>
+      </div>
+
+      <!-- Results state -->
+      <div class="results-output" id="results-output" hidden>
+
+        <!-- Meta bar -->
+        <div class="results-meta" id="results-meta"></div>
+
+        <!-- Findings summary -->
+        <div class="findings-summary" id="findings-summary"></div>
+
+        <!-- Findings list -->
+        <div class="findings-list" id="findings-list"></div>
+
+        <!-- Full report -->
+        <div class="report-section">
+          <div class="report-header">
+            <span class="report-title">Full Report</span>
+            <div class="report-actions">
+              <button class="btn-icon" id="copy-btn" title="Copy report">⎘ Copy</button>
+              <button class="btn-icon" id="download-btn" title="Download as .md">↓ Download</button>
+            </div>
+          </div>
+          <pre class="report-body" id="report-body"></pre>
+        </div>
+
+        <!-- Errors (if any) -->
+        <div class="error-section" id="error-section" hidden>
+          <div class="error-label">⚠ Agent warnings</div>
+          <ul class="error-list" id="error-list"></ul>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
