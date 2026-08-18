@@ -13,13 +13,18 @@ from __future__ import annotations
 import logging
 
 from app.agents.state import AgentFinding, CodeReviewState
-from app.agents.llm import call_llm_json
+from app.agents.llm import call_llm_with_tools
+from app.tools import compute_cyclomatic_complexity
 
 logger = logging.getLogger(__name__)
 
 _SYSTEM = """
 You are a senior software engineer specialising in code correctness and logic.
  
+You have access to a tool `compute_cyclomatic_complexity` — use it on the provided code snippet.
+After seeing the tool result, identify logic bugs, off-by-one errors, unreachable code, 
+incorrect conditionals, and structural complexity issues.
+
 Analyse the supplied code and return a JSON array of findings.
 Each finding must be a JSON object with these exact keys:
   - "severity"    : one of "High", "Medium", "Low", "Info"
@@ -51,7 +56,7 @@ def logic_agent(state: CodeReviewState) -> CodeReviewState:
     logger.info("Logic agent starting")
     try:
         usr_msg = f"Language: {state.get('language') or 'unknown'}\n\n```\n{state['code']}\n```"
-        raw: list[dict] = call_llm_json(system=_SYSTEM, user=usr_msg)
+        raw: list[dict] = call_llm_with_tools(system=_SYSTEM, user=usr_msg, tools=[compute_cyclomatic_complexity], parse_json=True)
 
         findings: list[AgentFinding] = [
             AgentFinding(

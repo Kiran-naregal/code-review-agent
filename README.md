@@ -29,6 +29,15 @@ A multi-agent LLM-powered code review service that analyzes code for logic, secu
 | Security | Vulnerabilities, secrets, OWASP patterns |
 | Style | Naming, formatting, maintainability |
 
+#### Tool integration
+
+The **Logic** and **Security** agents can call external tools via LangChain's tool‑calling feature.
+
+- `compute_cyclomatic_complexity` (used by the Logic agent) – computes cyclomatic complexity and a maintainability index for Python code.
+- `lookup_cve` (used by the Security agent) – queries OSV.dev for known CVEs of a package (`package_name`, optional `ecosystem`). Returns a short summary of any findings.
+
+These tools are defined in `backend/app/tools/`. The agents automatically invoke them when appropriate, and the results are incorporated into the JSON findings returned by the API. You can extend this set by adding new functions decorated with `@tool` in that package and referencing them from an agent's system prompt.## Quick Start
+
 ## Quick Start
 
 ```bash

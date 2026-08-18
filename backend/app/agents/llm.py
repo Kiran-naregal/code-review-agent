@@ -17,8 +17,9 @@ import re
 from functools import lru_cache
 from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.tools import BaseTool
 
 from app.config import settings
 
@@ -107,3 +108,80 @@ def call_llm_json(system:str, user:str):
     except json.JSONDecodeError as e:
         logger.warning(f"JSON parse failed: {e}\nRaw response: {raw}")
         raise ValueError(f"LLM didn't return valid JSON: {e}") from e
+
+def _parse_json(raw: str):
+    cleaned = re.sub(r"^```(?:json)?\s*", "", raw, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s*```$", "", cleaned.strip())
+
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as e:
+        logger.warning(f"JSON parse failed: {e}\nRaw response: {raw}")
+        raise ValueError(f"LLM didn't return valid JSON: {e}") from e
+
+def call_llm_with_tools(
+        system: str,
+        user:str,
+        tools: list[BaseTool],
+        max_iterations: int = 5,
+        parse_json = False
+) -> str:
+    llm = get_llm()
+    if not tools:
+        logger.warning("LLM provider does not support tool calling — falling back to call_llm")
+        return call_llm(system, user)
+    
+    llm_with_tools = llm.bind_tools(tools)
+    messages = [
+        SystemMessage(content=system),
+        HumanMessage(content=user)
+    ]
+
+    tool_map: dict[str, BaseTool] = {t.name: t for t in tools}
+
+    for iteration in range(max_iterations):
+        response = llm_with_tools.invoke(messages)
+        messages.append(response)
+
+        if not getattr(response, "tool_calls", None):
+            if not parse_json:
+                return response.content
+            try:
+                res = _parse_json(response.content)
+                return res or ""
+            except Exception as e:
+                raise json.JSONDecodeError()
+        
+        for tool in response.tool_calls:
+            name = tool["name"]
+            args = tool["args"]
+            call_id = tool["id"]
+
+            if name not in tool_map:
+                result = f"Error: unknown tool '{name}'"
+                logger.warning(result)
+            else:
+                try:
+                    logger.info(f"Tool call: {name} ({args})")
+                    result = str(tool_map[name].invoke(args))
+                    logger.info(f"Tool result: {result[:200]}")
+                except Exception as e:
+                    result = f"Tool '{name}' raised an error: {e}"
+                    logger.error(result, exc_info=True)
+            
+            messages.append(ToolMessage(content=result, tool_call_id=call_id))
+
+    # Safety net: max iterations hit — do one final call without tools
+    logger.warning("Max tool iterations reached — invoking LLM for final answer")
+    final = llm.invoke(messages)
+    if not parse_json:
+        return final.content or ""
+    try:
+        res = _parse_json(final.content)
+        return res or ""
+    except Exception as e:
+        raise json.JSONDecodeError()
+
+def _supports_tool_calling(llm):
+    class_name = type(llm).__name__.lower()
+    return "ollama" not in class_name

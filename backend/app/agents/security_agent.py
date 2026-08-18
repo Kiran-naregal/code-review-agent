@@ -16,7 +16,8 @@ from __future__ import annotations
 import logging
 
 from app.agents.state import CodeReviewState, AgentFinding
-from app.agents.llm import call_llm_json
+from app.agents.llm import call_llm_with_tools
+from app.tools import lookup_cve
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,12 @@ _SYSTEM = """
 You are an application security engineer performing a static code review.
  
 Analyse the supplied code and return a JSON array of security findings.
+You have access to a `lookup_cve` tool. When you spot an imported package or dependency 
+that could have known CVEs, call lookup_cve with the package name.
+
+After checking, identify: injection vulnerabilities, hardcoded secrets, insecure crypto,
+path traversal, SSRF, XSS, insecure deserialization, and other OWASP Top 10 issues.
+
 Each finding must be a JSON object with these exact keys:
   - "severity"    : one of "High", "Medium", "Low", "Info"
   - "title"       : short summary (≤10 words)
@@ -55,7 +62,7 @@ def security_agent(state: CodeReviewState) -> CodeReviewState:
     logger.info("Security agent starting")
     try:
         usr_msg = f"Language: {state.get('language', "unknown")}\n\n```\n{state['code']}\n```"
-        raw: list[dict] = call_llm_json(system=_SYSTEM, user=usr_msg)
+        raw: list[dict] = call_llm_with_tools(system=_SYSTEM, user=usr_msg, tools=[lookup_cve], parse_json=True)
 
         findings: list[AgentFinding] = [
             AgentFinding(
